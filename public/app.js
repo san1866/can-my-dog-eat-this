@@ -1,4 +1,4 @@
-import { getDog, saveDog, getTasks, saveTasks, saveDone } from './store.js';
+import { getDog, saveDog, getTasks, saveTasks, saveDone, getDraft, saveDraft, clearDraft } from './store.js';
 import { vetNote } from './vet-note.js';
 
 const main = document.getElementById('main');
@@ -145,6 +145,7 @@ async function trySample() {
 function checkHome(error) {
   result = null;
   const dog = getDog();
+  const draft = getDraft();
   show(h('section', { class: 'stack' },
     h('div', { class: 'tight' },
       h('h1', {}, `Can ${dog.name} eat this?`),
@@ -155,7 +156,11 @@ function checkHome(error) {
       ...filePicker('Choose a photo', 'btn', false),
       h('p', { class: 'small muted' }, 'Photos go to Google\'s Gemini to be read, and Google may use them to improve its products. Keep people and private details out of the picture. This app doesn\'t store them.')),
     nameForm('No photo? Type the food', 'e.g. boiled egg', 'Check', (note) => runCheck({ note })),
-    h('div', { class: 'urgent calm' },
+    draft ? h('div', { class: 'urgent calm' },
+      h('h2', {}, 'You started a note for the vet'),
+      h('button', { class: 'btn', type: 'button', onclick: () => incidentPage(draft) }, 'Continue the note'),
+      h('button', { class: 'link', type: 'button', onclick: () => { clearDraft(); incidentPage(); } }, 'Start a new note'))
+    : h('div', { class: 'urgent calm' },
       h('h2', {}, `Has ${dog.name} already eaten something?`),
       h('button', { class: 'btn', type: 'button', onclick: () => incidentPage() }, 'Write a note for the vet')),
     h('div', {},
@@ -193,15 +198,19 @@ function urgentPanel(verdict, dog) {
 const SYMPTOMS = ['Vomiting', 'Diarrhoea', 'Weak or wobbly', 'Shaking', 'Very sleepy', 'Restless', 'Drooling', 'Trouble breathing', 'Seizure', 'Collapse'];
 const localInput = (d) => new Date(d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-function incidentPage() {
+function incidentPage(resume) {
   const dog = getDog();
-  const check = result ? { ...result.data, photo: Boolean(result.photoUrl) } : null;
-  const food = h('input', { type: 'text', maxlength: 120, autocomplete: 'off', placeholder: 'e.g. raisin cookies', value: check && check.verdict !== 'unsure' ? check.food : '' });
-  const amount = h('input', { type: 'text', maxlength: 120, autocomplete: 'off', placeholder: 'e.g. about 6 cookies' });
-  const when = h('input', { type: 'datetime-local', max: localInput(new Date()) });
-  const none = h('input', { type: 'checkbox' });
-  const boxes = SYMPTOMS.map((s) => h('input', { type: 'checkbox', value: s }));
-  const other = h('input', { type: 'text', maxlength: 160, autocomplete: 'off', placeholder: 'Anything else you notice' });
+  const current = result ? { ...result.data, photo: Boolean(result.photoUrl) } : null;
+  // Coming back to a note about the same food picks up where the owner left off.
+  const saved = resume ?? getDraft();
+  const draft = saved && (resume || saved.check?.food === current?.food) ? saved : null;
+  const check = draft ? draft.check : current;
+  const food = h('input', { type: 'text', maxlength: 120, autocomplete: 'off', placeholder: 'e.g. raisin cookies', value: draft ? draft.food : check && check.verdict !== 'unsure' ? check.food : '' });
+  const amount = h('input', { type: 'text', maxlength: 120, autocomplete: 'off', placeholder: 'e.g. about 6 cookies', value: draft?.amount });
+  const when = h('input', { type: 'datetime-local', max: localInput(new Date()), value: draft?.when });
+  const none = h('input', { type: 'checkbox', checked: draft?.none });
+  const boxes = SYMPTOMS.map((s) => h('input', { type: 'checkbox', value: s, checked: draft?.symptoms.includes(s) }));
+  const other = h('input', { type: 'text', maxlength: 160, autocomplete: 'off', placeholder: 'Anything else you notice', value: draft?.other });
   const problem = h('p', { class: 'error', role: 'alert', hidden: true });
   const note = h('pre', { class: 'note', id: 'vet-note', tabindex: 0 });
   const whatsapp = h('a', { class: 'btn main', target: '_blank', rel: 'noopener' }, 'Send on WhatsApp');
@@ -221,6 +230,10 @@ function incidentPage() {
     status.textContent = '';
     return text;
   };
+  const edited = () => {
+    write();
+    saveDraft({ check, food: food.value, amount: amount.value, when: when.value, none: none.checked, symptoms: boxes.filter((b) => b.checked).map((b) => b.value), other: other.value });
+  };
   const copy = async () => {
     const text = write();
     try { await navigator.clipboard.writeText(text); status.textContent = 'Copied. Paste it into any message.'; } catch {
@@ -238,12 +251,12 @@ function incidentPage() {
     h('div', { class: 'tight' },
       h('h1', {}, `What did ${dog.name} eat?`),
       h('p', { class: 'muted' }, 'Fill in what you know. Anything you leave empty is marked as not known.')),
-    h('form', { class: 'stack', oninput: write, onchange: write, onsubmit: (e) => e.preventDefault() },
+    h('form', { class: 'stack', oninput: edited, onchange: edited, onsubmit: (e) => e.preventDefault() },
       h('label', { class: 'field' }, h('span', {}, 'What was it?'), food),
       h('label', { class: 'field' }, h('span', {}, 'How much?'), amount),
       h('div', { class: 'tight' },
         h('label', { class: 'field' }, h('span', {}, 'When? Your best guess'), when),
-        h('button', { class: 'link', type: 'button', onclick: () => { when.max = when.value = localInput(new Date()); write(); } }, 'It was just now'),
+        h('button', { class: 'link', type: 'button', onclick: () => { when.max = when.value = localInput(new Date()); edited(); } }, 'It was just now'),
         problem),
       h('fieldset', {}, h('legend', {}, 'What do you see?'),
         h('div', { class: 'chips' }, chip(none, 'No symptoms so far'), boxes.map((b) => chip(b, b.value)))),
@@ -413,4 +426,19 @@ function render() {
 
 addEventListener('hashchange', () => { render(); focusHeading(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && route() === 'today') todayPage(); });
+// Tapping Check, or the name at the top, while already there starts a new check.
+for (const a of document.querySelectorAll('a[href="#check"]')) {
+  a.addEventListener('click', (e) => {
+    if (route() !== 'check' || !getDog()) return;
+    e.preventDefault();
+    request++;
+    checkHome();
+    focusHeading();
+  });
+}
+
+// Every fresh load starts at Check, at the top. Pages the browser brings back from
+// memory don't run this, so returning from Maps or WhatsApp keeps the screen.
+history.scrollRestoration = 'manual';
+if (location.hash !== '#check') history.replaceState(null, '', '#check');
 render();

@@ -26,3 +26,15 @@ export function getTasks(dog) {
 }
 export const saveTasks = (tasks) => write('tasks', tasks);
 export const saveDone = (items) => write('done', { day: dayKey(), items });
+
+// An unfinished vet note survives a refresh, or the phone closing the page while
+// the owner is in WhatsApp. It lasts only for this tab, and half a day at most.
+const DRAFT_MS = 12 * 60 * 60 * 1000;
+export function getDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem('vet-note'));
+    return draft && Date.now() - draft.savedAt < DRAFT_MS ? draft : null;
+  } catch { return null; }
+}
+export const saveDraft = (draft) => { try { sessionStorage.setItem('vet-note', JSON.stringify({ ...draft, savedAt: Date.now() })); } catch { /* the note on screen still works */ } };
+export const clearDraft = () => { try { sessionStorage.removeItem('vet-note'); } catch { /* nothing saved */ } };
