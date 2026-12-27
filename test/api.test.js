@@ -7,7 +7,7 @@ const dog = { breed: 'Beagle', ageMonths: 24, weightKg: 8, allergies: [] };
 const good = { photo_quality: 'clear', subject: 'plain_food', food_name: 'Carrot', confidence: 'high', ingredient_list_complete: false, ingredients: [{ name: 'carrot', source: 'seen' }], verdict: 'safe', reasons: ['Fine.'], amount: 'A slice.', signs: [] };
 const gemini = (obj) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] });
 let ip = 0;
-const post = (body, headers = {}) => POST(new Request('http://x.test/api/check', { method: 'POST', headers: { 'x-forwarded-for': `10.0.0.${++ip}`, ...headers }, body: JSON.stringify(body) }));
+const post = (body, headers = {}) => POST(new Request('http://x.test/api/check', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.${++ip}`, ...headers }, body: JSON.stringify(body) }));
 const photo = { mime: 'image/jpeg', data: 'QUJD' };
 
 beforeEach(() => { process.env.GEMINI_API_KEY = 'test-key'; console.error = () => {}; });
@@ -54,7 +54,7 @@ test('bad input is refused', async () => {
   assert.equal((await post({ dog })).status, 400);
   assert.equal((await post({ image: { mime: 'text/html', data: 'QUJD' }, dog })).status, 400);
   assert.equal((await post({ note: 'rice', dog: { ...dog, weightKg: 0 } })).status, 400);
-  assert.equal((await post({ note: 'rice', dog }, { origin: 'http://evil.test', host: 'x.test' })).status, 403);
+  assert.equal((await post({ note: 'rice', dog }, { 'content-type': 'text/plain' })).status, 415);
 });
 
 test('one visitor is slowed down after 12 checks a minute', async () => {
@@ -62,4 +62,18 @@ test('one visitor is slowed down after 12 checks a minute', async () => {
   let last;
   for (let i = 0; i < 13; i++) last = await post({ note: 'rice', dog }, { 'x-forwarded-for': '9.9.9.9' });
   assert.equal(last.status, 429);
+});
+
+test('visitors are never blocked because of the address they came in on', async () => {
+  globalThis.fetch = async () => gemini(good);
+  for (const headers of [
+    { origin: 'https://my-app.vercel.app', host: 'my-app-git-main-me.vercel.app' },
+    { origin: 'https://my-app.vercel.app', 'x-forwarded-host': 'internal.vercel.app', host: 'my-app.vercel.app' },
+    { origin: 'null', host: 'my-app.vercel.app' },
+    { host: 'my-app.vercel.app' },
+  ]) {
+    const res = await post({ image: photo, dog }, headers);
+    assert.equal(res.status, 200, JSON.stringify(headers));
+    assert.equal(res.headers.get('access-control-allow-origin'), null);
+  }
 });

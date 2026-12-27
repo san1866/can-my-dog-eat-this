@@ -50,13 +50,9 @@ export function GET() {
 }
 
 export async function POST(request) {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  if (origin && host) {
-    let from = '';
-    try { from = new URL(origin).host; } catch { /* treated as foreign */ }
-    if (from !== host) return fail(403, 'This checker only works from its own page.', 'origin');
-  }
+  // Browsers won't let another website send JSON here, because this never grants
+  // cross-site access. Comparing addresses instead can lock out real visitors.
+  if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) return fail(415, 'That request couldn\'t be read. Try again.', 'bad_request');
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
   if (tooMany(ip)) return fail(429, 'That\'s a lot of checks at once. Wait a minute and try again.', 'rate');
 
