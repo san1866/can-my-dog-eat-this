@@ -3,6 +3,7 @@
 Snap a food or an ingredient label and get a safe, caution, no or not-sure answer for your own dog. Made for first-time dog owners.
 
 - **Core feature:** photo (or typed food) to verdict, using the dog's breed, age, weight and allergies.
+- **Already eaten it?** A short form turns into a note the owner can copy or send to a vet on WhatsApp. It states facts, marks unknowns and never diagnoses.
 - **Dog profile** and **daily care checklist**, saved in the visitor's browser. No login, no database.
 
 ## Put it online with Vercel
@@ -19,7 +20,7 @@ To check that the key is set, open `/api/check` on your live link. It should say
 
 1. The browser shrinks the photo, which also removes location data, and sends it to `api/check.js`.
 2. `lib/gemini.js` asks Gemini to name the food, read the ingredients and judge them for this dog. If one free model is out of quota, it tries the next.
-3. `lib/verdict.js` applies the fixed list in `lib/toxic-foods.js` and the dog's allergies. These can only make the answer stricter.
+3. `lib/verdict.js` applies the fixed list in `lib/toxic-foods.js` and the dog's allergies. These can only make the answer stricter. Each rule carries the page it rests on, which the result links to.
 4. An unclear photo, a pack with no readable ingredient list, or low confidence becomes "Not sure".
 
 **Known limit:** the fixed list works on what the AI reads and what the owner types. If the AI misses an ingredient in a photo, the list can't catch it. That is why the result shows what was found and lets the owner correct it.

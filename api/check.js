@@ -77,7 +77,7 @@ export async function POST(request) {
   if (body?.dog && !dog) return fail(400, 'Check your dog\'s age and weight, then try again.', 'bad_dog');
 
   try {
-    return reply(200, decide({ ai: await askGemini({ image, note, dog }), dog, note }));
+    return reply(200, decide({ ai: await askGemini({ image, note, dog }), dog, note, hasPhoto: Boolean(image) }));
   } catch (err) {
     // The AI is down, but the fixed list can still warn about a typed food.
     const warning = decide({ ai: null, dog, note });

@@ -71,7 +71,7 @@ main { padding-top: 16px; display: grid; gap: 24px; }
 label.field, fieldset { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .field > span, legend { font-weight: 600; padding: 0; }
 legend { margin-bottom: 8px; }
-input[type=text], input[type=number], select {
+input[type=text], input[type=number], input[type=datetime-local] {
   width: 100%; min-height: 50px; padding: 10px 14px; border: 1.5px solid #6F8792; border-radius: 12px;
   background: var(--paper); color: var(--ink); font: 400 1.0625rem Hind, sans-serif;
 }
@@ -134,3 +134,13 @@ input[type=text], input[type=number], select {
 .tabs svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .tabs a[aria-current] { color: var(--ink); font-weight: 600; }
 .tabs a[aria-current] svg { background: var(--ball); box-shadow: 0 0 0 3px var(--ball); border-radius: 4px; }
+
+/* Where each reason comes from, and what is in doubt */
+.reasons .basis { display: block; margin-top: 4px; font-size: .9375rem; color: var(--muted); }
+.reasons a { color: inherit; }
+.doubts { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Note for the vet. The call-now bar stays in view while the form scrolls. */
+.callnow { position: sticky; top: 8px; z-index: 1; padding: 12px 16px; gap: 8px; }
+.callnow .btn { min-height: 44px; }
+.note { margin: 0; padding: 18px; background: var(--paper); border-radius: 20px; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }

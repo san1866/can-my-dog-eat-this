@@ -1,4 +1,5 @@
 import { getDog, saveDog, getTasks, saveTasks, saveDone } from './store.js';
+import { vetNote } from './vet-note.js';
 
 const main = document.getElementById('main');
 
@@ -111,6 +112,7 @@ function failed(message, input) {
     h('div', { class: 'answer t-unsure', role: 'alert' }, bowl('unsure'), h('h1', {}, 'No answer yet'), h('p', {}, message)),
     h('p', {}, 'Until you know, don\'t feed it.'),
     h('button', { class: 'btn main', type: 'button', onclick: () => runCheck(input) }, 'Try again'),
+    h('button', { class: 'btn', type: 'button', onclick: () => incidentPage() }, 'Already eaten it? Write a note for the vet'),
     h('button', { class: 'btn', type: 'button', onclick: () => checkHome() }, 'Check something else')));
   focusHeading();
 }
@@ -149,6 +151,9 @@ function checkHome(error) {
       ...filePicker('Choose a photo', 'btn', false),
       h('p', { class: 'small muted' }, 'Photos go to Google\'s Gemini to be read, and Google may use them to improve its products. Keep people and private details out of the picture. This app doesn\'t store them.')),
     nameForm('No photo? Type the food', 'e.g. boiled egg', 'Check', (note) => runCheck({ note })),
+    h('div', { class: 'urgent calm' },
+      h('h2', {}, `Has ${dog.name} already eaten something?`),
+      h('button', { class: 'btn', type: 'button', onclick: () => incidentPage() }, 'Write a note for the vet')),
     h('div', {},
       h('p', { class: 'muted' }, 'Nothing to hand?'),
       h('button', { class: 'link', type: 'button', onclick: trySample }, 'Try a sample cookie label')),
@@ -163,15 +168,88 @@ const HEAD = {
 };
 const lower = (s) => (/^[A-Z][^A-Z]*$/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
+const VET_MAP = 'https://www.google.com/maps/search/?api=1&query=emergency+vet+near+me';
+const vetLink = () => h('a', { class: 'btn', href: VET_MAP, target: '_blank', rel: 'noopener' }, 'Find a vet near me');
+
 function urgentPanel(verdict, dog) {
-  if (verdict === 'safe') return null;
+  if (verdict === 'safe') {
+    return h('button', { class: 'link', type: 'button', onclick: () => incidentPage() }, `Worried about something ${dog.name} ate? Write a note for the vet`);
+  }
   return h('section', { class: verdict === 'no' ? 'urgent' : 'urgent calm' },
     h('h2', {}, `Has ${dog.name} already eaten it?`),
     h('ul', {},
-      h('li', {}, verdict === 'no' ? 'Call a vet now. Don\'t wait for symptoms.' : 'Call your vet if you\'re worried or see any symptoms.'),
-      h('li', {}, 'Tell them what it was, how much, when, and your dog\'s weight.'),
+      h('li', {}, verdict === 'no' ? 'Call a vet now. Don\'t wait for symptoms.' : 'Call your vet and tell them what happened.'),
       h('li', {}, 'Don\'t make your dog vomit unless a vet tells you to.')),
-    h('a', { class: 'btn', href: 'https://www.google.com/maps/search/?api=1&query=emergency+vet+near+me', target: '_blank', rel: 'noopener' }, 'Find a vet near me'));
+    vetLink(),
+    h('button', { class: 'btn', type: 'button', onclick: () => incidentPage() }, 'Write a note for the vet'));
+}
+
+/* ---------- Already eaten: the note for the vet ---------- */
+
+const SYMPTOMS = ['Vomiting', 'Diarrhoea', 'Weak or wobbly', 'Shaking', 'Very sleepy', 'Restless', 'Drooling', 'Trouble breathing', 'Seizure', 'Collapse'];
+const localInput = (d) => new Date(d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+
+function incidentPage() {
+  const dog = getDog();
+  const check = result ? { ...result.data, photo: Boolean(result.photoUrl) } : null;
+  const food = h('input', { type: 'text', maxlength: 120, autocomplete: 'off', placeholder: 'e.g. raisin cookies', value: check && check.verdict !== 'unsure' ? check.food : '' });
+  const amount = h('input', { type: 'text', maxlength: 120, autocomplete: 'off', placeholder: 'e.g. about 6 cookies' });
+  const when = h('input', { type: 'datetime-local', max: localInput(new Date()) });
+  const none = h('input', { type: 'checkbox' });
+  const boxes = SYMPTOMS.map((s) => h('input', { type: 'checkbox', value: s }));
+  const other = h('input', { type: 'text', maxlength: 160, autocomplete: 'off', placeholder: 'Anything else you notice' });
+  const problem = h('p', { class: 'error', role: 'alert', hidden: true });
+  const note = h('pre', { class: 'note', id: 'vet-note', tabindex: 0 });
+  const whatsapp = h('a', { class: 'btn main', target: '_blank', rel: 'noopener' }, 'Send on WhatsApp');
+  const status = h('p', { role: 'status', class: 'small' });
+
+  const write = () => {
+    const at = when.value ? new Date(when.value) : null;
+    const future = at && at > new Date();
+    problem.textContent = future ? 'That time hasn\'t happened yet. Check the date and time.' : '';
+    problem.hidden = !future;
+    const text = vetNote({
+      dog, check, food: food.value.trim(), amount: amount.value.trim(), when: future ? null : at, noSymptoms: none.checked,
+      symptoms: [...boxes.filter((b) => b.checked).map((b) => b.value), other.value.trim()].filter(Boolean),
+    });
+    note.textContent = text;
+    whatsapp.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    status.textContent = '';
+    return text;
+  };
+  const copy = async () => {
+    const text = write();
+    try { await navigator.clipboard.writeText(text); status.textContent = 'Copied. Paste it into any message.'; } catch {
+      getSelection().selectAllChildren(note);
+      status.textContent = 'Couldn\'t copy it for you. The note is selected, so copy it from there.';
+    }
+  };
+  const chip = (input, label) => h('label', { class: 'chip' }, input, h('span', {}, label));
+  none.addEventListener('change', () => { if (none.checked) { boxes.forEach((b) => { b.checked = false; }); other.value = ''; } });
+  for (const b of boxes) b.addEventListener('change', () => { if (b.checked) none.checked = false; });
+  other.addEventListener('input', () => { if (other.value.trim()) none.checked = false; });
+
+  show(h('section', { class: 'stack' },
+    h('div', { class: 'urgent callnow' }, h('p', {}, h('strong', {}, 'Call a vet now.'), ' Don\'t wait for symptoms, and don\'t delay the call to finish this.'), vetLink()),
+    h('div', { class: 'tight' },
+      h('h1', {}, `What did ${dog.name} eat?`),
+      h('p', { class: 'muted' }, 'Fill in what you know. Anything you leave empty is marked as not known.')),
+    h('form', { class: 'stack', oninput: write, onchange: write, onsubmit: (e) => e.preventDefault() },
+      h('label', { class: 'field' }, h('span', {}, 'What was it?'), food),
+      h('label', { class: 'field' }, h('span', {}, 'How much?'), amount),
+      h('div', { class: 'tight' },
+        h('label', { class: 'field' }, h('span', {}, 'When? Your best guess'), when),
+        h('button', { class: 'link', type: 'button', onclick: () => { when.max = when.value = localInput(new Date()); write(); } }, 'It was just now'),
+        problem),
+      h('fieldset', {}, h('legend', {}, 'What do you see?'),
+        h('div', { class: 'chips' }, chip(none, 'No symptoms so far'), boxes.map((b) => chip(b, b.value)))),
+      h('label', { class: 'field' }, h('span', {}, 'Other symptoms'), other)),
+    h('div', { class: 'tight' }, h('h2', {}, 'Your note'), note),
+    h('div', { class: 'tight' }, whatsapp, h('button', { class: 'btn', type: 'button', onclick: copy }, 'Copy the note'), status,
+      h('p', { class: 'small muted' }, 'The note stays on this device until you send it. Check it before you do.')),
+    h('button', { class: 'link', type: 'button', onclick: () => { render(); focusHeading(); } }, check ? 'Back to the answer' : 'Back')));
+  write();
+  focusHeading();
 }
 
 function showResult() {
@@ -179,13 +257,21 @@ function showResult() {
   const dog = getDog();
   const [title, line] = HEAD[data.verdict];
   const likely = data.ingredients.some((i) => i.source === 'likely');
+  const byAi = data.reasons.some((r) => r.kind === 'dog');
   show(h('section', { class: 'result' },
     h('div', { class: `answer t-${data.verdict}` }, bowl(data.verdict), h('h1', {}, title), h('p', {}, line(data.food, dog.name))),
     data.verdict === 'no' && urgentPanel('no', dog),
     h('div', { class: 'tight' },
       h('h2', {}, 'Why'),
       h('ul', { class: 'reasons' }, data.reasons.map((r) =>
-        h('li', { class: r.kind === 'toxic' || r.kind === 'allergy' ? 'flag' : '' }, r.title && h('strong', {}, r.title), r.text)))),
+        h('li', { class: r.kind === 'toxic' || r.kind === 'allergy' ? 'flag' : '' }, r.title && h('strong', {}, r.title), r.text,
+          r.trigger && h('span', { class: 'basis' }, r.trigger.text),
+          r.source && h('span', { class: 'basis' }, 'Fixed rule. Source: ', h('a', { href: r.source.url, target: '_blank', rel: 'noopener' }, r.source.name)),
+          r.kind === 'allergy' && h('span', { class: 'basis' }, 'Fixed rule. Source: your dog\'s profile'),
+          r.kind === 'dog' && h('span', { class: 'basis' }, 'The AI\'s judgement')))),
+      byAi && h('p', { class: 'small muted' }, 'The AI\'s judgement has no source behind it. Your vet\'s word beats it.')),
+    data.doubts.length > 0 && h('div', { class: 'tight' }, h('h2', {}, 'What I can\'t be sure of'),
+      h('ul', { class: 'doubts' }, data.doubts.map((d) => h('li', {}, d)))),
     data.amount && h('div', { class: 'tight' },
       h('h2', {}, `How much for ${dog.name}`),
       h('p', {}, data.amount),
@@ -201,7 +287,7 @@ function showResult() {
       likely && h('p', { class: 'small muted' }, '* Usually in this food. I couldn\'t see it.')),
     nameForm('Did I get it wrong? Tell me what it is', 'e.g. plain oat biscuit', 'Recheck', (v) => runCheck({ photoUrl, image, note: v })),
     h('button', { class: 'btn main', type: 'button', onclick: () => { checkHome(); focusHeading(); } }, 'Check another food'),
-    h('p', { class: 'small muted' }, 'Foods known to harm dogs come from a fixed list based on ASPCA and Merck Veterinary Manual guidance. The AI can\'t overrule it. This is guidance, not a vet\'s advice.')));
+    h('p', { class: 'small muted' }, 'The AI can\'t overrule a fixed rule. This is guidance, not a vet\'s advice.')));
 }
 
 /* ---------- My dog ---------- */
@@ -271,7 +357,7 @@ function dogPage() {
       h('p', { class: 'muted' }, dog ? 'Each answer is worked out from these details.' : 'The right answer depends on the dog. A square of cheese means more to a 3 kg pup than a 30 kg Labrador.')),
     !dog && h('button', { class: 'btn', type: 'button', onclick: () => finish(BRUNO) }, 'Just looking? Use Bruno, a sample beagle'),
     form,
-    h('p', { class: 'small muted' }, 'Saved only on this phone or computer. The name never leaves it. The other details are sent with each check.')));
+    h('p', { class: 'small muted' }, 'Saved only on this phone or computer. Checks send the other details, but never the name. A vet note includes the name, and only you can send it.')));
 }
 
 /* ---------- Today ---------- */
