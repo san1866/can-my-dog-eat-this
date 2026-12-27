@@ -1,5 +1,5 @@
-@font-face { font-family: "Baloo 2"; font-weight: 600; font-display: swap; src: url(/fonts/baloo-2-latin-600-normal.woff2) format("woff2"); }
-@font-face { font-family: "Baloo 2"; font-weight: 700; font-display: swap; src: url(/fonts/baloo-2-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Zilla Slab"; font-weight: 600; font-display: swap; src: url(/fonts/zilla-slab-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Zilla Slab"; font-weight: 700; font-display: swap; src: url(/fonts/zilla-slab-latin-700-normal.woff2) format("woff2"); }
 @font-face { font-family: Hind; font-weight: 400; font-display: swap; src: url(/fonts/hind-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: Hind; font-weight: 500; font-display: swap; src: url(/fonts/hind-latin-500-normal.woff2) format("woff2"); }
 @font-face { font-family: Hind; font-weight: 600; font-display: swap; src: url(/fonts/hind-latin-600-normal.woff2) format("woff2"); }
@@ -15,7 +15,7 @@
   --caution: #8F5200; --caution-bg: #FFEBC7;
   --no: #B3261E;      --no-bg: #FCE0DC;
   --unsure: #3C5563;  --unsure-bg: #D3E0E7;
-  --display: "Baloo 2", "Trebuchet MS", sans-serif;
+  --display: "Zilla Slab", Rockwell, Georgia, serif;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
