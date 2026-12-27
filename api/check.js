@@ -13,7 +13,7 @@ const MESSAGES = {
 
 const reply = (status, data) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
-const fail = (status, error, code) => reply(status, { error, code });
+const fail = (status, error, code, detail) => reply(status, { error, code, detail });
 
 // Best effort only: each running copy of the function counts separately. It stops
 // one visitor from using up the free quota by accident or with a simple script.
@@ -80,6 +80,6 @@ export async function POST(request) {
     if (warning) return reply(200, warning);
     const [status, message] = MESSAGES[err.code] ?? MESSAGES.unavailable;
     if (!MESSAGES[err.code]) console.error('check failed:', err);
-    return fail(status, message, err.code ?? 'unavailable');
+    return fail(status, message, err.code ?? 'unavailable', err.attempts?.join(' | '));
   }
 }

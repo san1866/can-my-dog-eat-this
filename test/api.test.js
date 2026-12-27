@@ -77,3 +77,28 @@ test('visitors are never blocked because of the address they came in on', async 
     assert.equal(res.headers.get('access-control-allow-origin'), null);
   }
 });
+
+test('a refused schema is asked again in plain JSON', async () => {
+  const bodies = [];
+  globalThis.fetch = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return bodies.length === 1 ? Response.json({ error: { message: 'schema has too many states', status: 'INVALID_ARGUMENT' } }, { status: 400 })
+      : Response.json({ candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify({ ...good, ingredients: ['raisins'] }) + '\n```' }] } }] });
+  };
+  const r = await (await post({ image: photo, dog })).json();
+  assert.equal(r.verdict, 'no');
+  assert.ok(bodies[0].generationConfig.responseFormat && !bodies[1].generationConfig.responseFormat);
+});
+
+test('failures say what went wrong at each model, without the key', async () => {
+  process.env.GEMINI_API_KEY = 'AIzaSyA-very-long-secret-looking-key-123';
+  globalThis.fetch = async () => Response.json({ error: { message: 'busy AIzaSyA-very-long-secret-looking-key-123 project 123456789', status: 'UNAVAILABLE' } }, { status: 503 });
+  const r = await (await post({ image: photo, dog })).json();
+  assert.match(r.detail, /gemini-3.5-flash-lite: 503 UNAVAILABLE.*\|.*gemini-3.1-flash-lite: 503/);
+  assert.ok(!r.detail.includes('AIza') && !r.detail.includes('123456789'));
+});
+
+test('an answer with fields missing can never be safe', async () => {
+  globalThis.fetch = async () => gemini({ food_name: 'Rice', verdict: 'safe', ingredients: [] });
+  assert.equal((await (await post({ image: photo, dog })).json()).verdict, 'unsure');
+});

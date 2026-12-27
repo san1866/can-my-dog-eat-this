@@ -90,7 +90,7 @@ async function runCheck({ photoUrl, image, note }) {
     h('button', { class: 'btn', type: 'button', onclick: () => { request++; checkHome(); } }, 'Cancel')));
   focusHeading();
 
-  let data, error;
+  let data, error, detail;
   try {
     const { name, ...facts } = dog; // the name is not needed, so it is not sent
     const res = await fetch('/api/check', {
@@ -98,22 +98,26 @@ async function runCheck({ photoUrl, image, note }) {
       body: JSON.stringify({ image, note, dog: facts }), signal: AbortSignal.timeout(65_000),
     });
     data = await res.json().catch(() => null);
-    if (!res.ok || !data?.verdict) error = data?.error || 'Something went wrong. Try again in a moment.';
+    if (!res.ok || !data?.verdict) {
+      error = data?.error || 'Something went wrong. Try again in a moment.';
+      detail = data?.detail || `HTTP ${res.status}`;
+    }
   } catch { error = navigator.onLine ? 'That took too long. Try again in a moment.' : 'You\'re offline. Connect to the internet and try again.'; }
   if (mine !== request) return;
 
-  if (error) failed(error, { photoUrl, image, note });
+  if (error) failed(error, { photoUrl, image, note }, detail);
   else { result = { photoUrl, image, note, data }; if (route() === 'check') { showResult(); focusHeading(); } }
 }
 
-function failed(message, input) {
+function failed(message, input, detail) {
   if (route() !== 'check') return;
   show(h('section', { class: 'result' },
     h('div', { class: 'answer t-unsure', role: 'alert' }, bowl('unsure'), h('h1', {}, 'No answer yet'), h('p', {}, message)),
     h('p', {}, 'Until you know, don\'t feed it.'),
     h('button', { class: 'btn main', type: 'button', onclick: () => runCheck(input) }, 'Try again'),
     h('button', { class: 'btn', type: 'button', onclick: () => incidentPage() }, 'Already eaten it? Write a note for the vet'),
-    h('button', { class: 'btn', type: 'button', onclick: () => checkHome() }, 'Check something else')));
+    h('button', { class: 'btn', type: 'button', onclick: () => checkHome() }, 'Check something else'),
+    detail && h('details', { class: 'small muted' }, h('summary', {}, 'Technical details'), h('p', {}, detail))));
   focusHeading();
 }
 

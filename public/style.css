@@ -144,3 +144,6 @@ input[type=text], input[type=number], input[type=datetime-local] {
 .callnow { position: sticky; top: 8px; z-index: 1; padding: 12px 16px; gap: 8px; }
 .callnow .btn { min-height: 44px; }
 .note { margin: 0; padding: 18px; background: var(--paper); border-radius: 20px; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+details p { overflow-wrap: anywhere; }
