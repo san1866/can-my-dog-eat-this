@@ -87,3 +87,9 @@ test('treat budget is for adults with a weight', () => {
   assert.equal(treatBudget({ ...bruno, ageMonths: 5 }), null);
   assert.equal(treatBudget(null), null);
 });
+
+test('AI reasons that only repeat a fixed no are left out', () => {
+  const r = decide({ ai: reading({ food_name: 'Chocolate', ingredients: [], verdict: 'no', reasons: ['Chocolate is toxic to dogs.', 'At 8 kg, even a small piece matters.'] }), dog: bruno });
+  assert.deepEqual(r.reasons.filter((x) => x.kind === 'dog').map((x) => x.text), ['At 8 kg, even a small piece matters.']);
+  assert.deepEqual(ids('wild mushroom', 'mushroom'), ['wild-mushroom']);
+});
