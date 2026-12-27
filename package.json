@@ -1,0 +1,11 @@
+{
+  "name": "can-my-dog-eat-this",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Photo of a food or label in, safe / caution / no verdict for your own dog out.",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/dev.js",
+    "test": "node --test"
+  }
+}

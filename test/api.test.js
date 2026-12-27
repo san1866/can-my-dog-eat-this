@@ -1,0 +1,65 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { GET, POST } from '../api/check.js';
+
+const realFetch = globalThis.fetch;
+const dog = { breed: 'Beagle', ageMonths: 24, weightKg: 8, allergies: [] };
+const good = { photo_quality: 'clear', subject: 'plain_food', food_name: 'Carrot', confidence: 'high', ingredient_list_complete: false, ingredients: [{ name: 'carrot', source: 'seen' }], verdict: 'safe', reasons: ['Fine.'], amount: 'A slice.', signs: [] };
+const gemini = (obj) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] });
+let ip = 0;
+const post = (body, headers = {}) => POST(new Request('http://x.test/api/check', { method: 'POST', headers: { 'x-forwarded-for': `10.0.0.${++ip}`, ...headers }, body: JSON.stringify(body) }));
+const photo = { mime: 'image/jpeg', data: 'QUJD' };
+
+beforeEach(() => { process.env.GEMINI_API_KEY = 'test-key'; console.error = () => {}; });
+afterEach(() => { globalThis.fetch = realFetch; });
+
+test('photo goes to Gemini with the key in a header, not the dog\'s name', async () => {
+  let sent;
+  globalThis.fetch = async (url, init) => { sent = { url, init }; return gemini(good); };
+  const res = await post({ image: photo, dog: { ...dog, name: 'Secretname' } });
+  assert.equal((await res.json()).verdict, 'safe');
+  assert.ok(!sent.url.includes('test-key'));
+  assert.equal(sent.init.headers['x-goog-api-key'], 'test-key');
+  assert.ok(!sent.init.body.includes('Secretname'));
+  assert.equal(JSON.parse(sent.init.body).contents[0].parts[0].inline_data.data, 'QUJD');
+});
+
+test('falls through to the next model when one is out of quota', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => (++calls === 1 ? Response.json({ error: { message: 'quota' } }, { status: 429 }) : gemini(good));
+  assert.equal((await post({ image: photo, dog })).status, 200);
+  assert.equal(calls, 2);
+});
+
+test('quota, bad key, missing key and garbage each give a clear message', async () => {
+  globalThis.fetch = async () => Response.json({ error: { message: 'x' } }, { status: 429 });
+  assert.equal((await (await post({ image: photo, dog })).json()).code, 'quota');
+  globalThis.fetch = async () => Response.json({ error: { message: 'API key not valid' } }, { status: 400 });
+  assert.equal((await (await post({ image: photo, dog })).json()).code, 'bad_key');
+  globalThis.fetch = async () => Response.json({ candidates: [] });
+  assert.equal((await (await post({ image: photo, dog })).json()).code, 'unavailable');
+  delete process.env.GEMINI_API_KEY;
+  assert.equal((await (await post({ image: photo, dog })).json()).code, 'no_key');
+  assert.equal((await GET().json()).aiReady, false);
+});
+
+test('a typed toxic food still gets No when the AI is down', async () => {
+  globalThis.fetch = async () => { throw new Error('down'); };
+  const r = await (await post({ note: 'grapes', dog })).json();
+  assert.equal(r.verdict, 'no');
+  assert.equal(r.listOnly, true);
+});
+
+test('bad input is refused', async () => {
+  assert.equal((await post({ dog })).status, 400);
+  assert.equal((await post({ image: { mime: 'text/html', data: 'QUJD' }, dog })).status, 400);
+  assert.equal((await post({ note: 'rice', dog: { ...dog, weightKg: 0 } })).status, 400);
+  assert.equal((await post({ note: 'rice', dog }, { origin: 'http://evil.test', host: 'x.test' })).status, 403);
+});
+
+test('one visitor is slowed down after 12 checks a minute', async () => {
+  globalThis.fetch = async () => gemini(good);
+  let last;
+  for (let i = 0; i < 13; i++) last = await post({ note: 'rice', dog }, { 'x-forwarded-for': '9.9.9.9' });
+  assert.equal(last.status, 429);
+});
