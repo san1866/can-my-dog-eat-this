@@ -36,6 +36,8 @@ test('quota, bad key, missing key and garbage each give a clear message', async 
   assert.equal((await (await post({ image: photo, dog })).json()).code, 'quota');
   globalThis.fetch = async () => Response.json({ error: { message: 'API key not valid' } }, { status: 400 });
   assert.equal((await (await post({ image: photo, dog })).json()).code, 'bad_key');
+  globalThis.fetch = async () => Response.json({ error: { message: 'prepayment credits are depleted' } }, { status: 402 });
+  assert.equal((await (await post({ image: photo, dog })).json()).code, 'billing');
   globalThis.fetch = async () => Response.json({ candidates: [] });
   assert.equal((await (await post({ image: photo, dog })).json()).code, 'unavailable');
   delete process.env.GEMINI_API_KEY;

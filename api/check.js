@@ -7,6 +7,7 @@ const MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MESSAGES = {
   no_key: [503, 'The photo checker isn\'t switched on yet. Whoever runs this site needs to add the GEMINI_API_KEY setting.'],
   bad_key: [503, 'The photo checker\'s key isn\'t working. Whoever runs this site needs to check the GEMINI_API_KEY setting.'],
+  billing: [503, 'The photo checker\'s Google account is out of credit. Whoever runs this site needs to use a free-tier key. If you\'re worried, ask your vet.'],
   quota: [503, 'The free photo checks are used up for now. Wait a minute and try again. If you\'re worried, ask your vet.'],
   unavailable: [503, 'The photo checker didn\'t answer. Try again in a moment. If you\'re worried, ask your vet.'],
 };

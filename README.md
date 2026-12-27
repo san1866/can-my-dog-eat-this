@@ -8,7 +8,7 @@ Snap a food or an ingredient label and get a safe, caution, no or not-sure answe
 
 ## Put it online with Vercel
 
-1. Make a key at <https://aistudio.google.com/apikey>. Keep it private.
+1. Make a key at <https://aistudio.google.com/apikey>. Keep it private. Use a project on the free tier: a project with billing linked but no credit is refused.
 2. Sign in at <https://vercel.com> with GitHub, choose **Add New > Project** and import this repository.
 3. Under **Environment Variables**, add the name `GEMINI_API_KEY` and paste the key as the value.
 4. Choose **Deploy**. Leave every other setting as it is.
